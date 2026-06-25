@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<!--
+  Bonus browse UI. The assignment says the UI is not graded and may be AI-built,
+  so this is a single self-contained file that just calls the backend API. It
+  demonstrates cursor pagination end-to-end: "Load more" feeds nextCursor back in.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Products — CodeVector</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; background: #0f172a; color: #e2e8f0; }
+    header { padding: 24px; background: #1e293b; border-bottom: 1px solid #334155; }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    .sub { color: #94a3b8; font-size: 13px; }
+    .controls { display: flex; gap: 8px; align-items: center; padding: 16px 24px; flex-wrap: wrap; }
+    select, button { padding: 8px 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; font-size: 14px; cursor: pointer; }
+    button.primary { background: #6366f1; border-color: #6366f1; }
+    button:disabled { opacity: .5; cursor: default; }
+    .meta { color: #94a3b8; font-size: 12px; margin-left: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 24px; border-bottom: 1px solid #1e293b; font-size: 14px; }
+    th { color: #94a3b8; font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+    .cat { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #312e81; color: #c7d2fe; font-size: 12px; }
+    .price { font-variant-numeric: tabular-nums; }
+    footer { padding: 24px; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Products</h1>
+    <div class="sub">Newest first · keyset pagination · ~200,000 rows</div>
+  </header>
+
+  <div class="controls">
+    <label>Category:</label>
+    <select id="category"><option value="">All</option></select>
+    <button class="primary" id="reset">Apply / Reset</button>
+    <span class="meta" id="meta"></span>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Name</th><th>Category</th><th>Price (₹)</th><th>Created</th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <footer>
+    <button class="primary" id="more">Load more</button>
+  </footer>
+
+  <script>
+    const API = '/api/products';
+    let cursor = null;
+    let loading = false;
+
+    const $rows = document.getElementById('rows');
+    const $more = document.getElementById('more');
+    const $meta = document.getElementById('meta');
+    const $category = document.getElementById('category');
+
+    async function loadCategories() {
+      const res = await fetch(`${API}/categories`);
+      const { data } = await res.json();
+      for (const c of data) {
+        const opt = document.createElement('option');
+        opt.value = c.category;
+        opt.textContent = `${c.category} (${c.count.toLocaleString()})`;
+        $category.appendChild(opt);
+      }
+    }
+
+    function row(p) {
+      const tr = document.createElement('tr');
+      const created = new Date(p.created_at).toLocaleDateString();
+      tr.innerHTML = `
+        <td>${p.id}</td>
+        <td>${p.name}</td>
+        <td><span class="cat">${p.category}</span></td>
+        <td class="price">${Number(p.price).toLocaleString('en-IN')}</td>
+        <td>${created}</td>`;
+      return tr;
+    }
+
+    async function loadPage() {
+      if (loading) return;
+      loading = true;
+      $more.disabled = true;
+
+      const params = new URLSearchParams({ limit: '25' });
+      if ($category.value) params.set('category', $category.value);
+      if (cursor) params.set('cursor', cursor);
+
+      const res = await fetch(`${API}?${params}`);
+      const queryMs = res.headers.get('X-Query-Time-Ms');
+      const { data, nextCursor, hasMore } = await res.json();
+
+      for (const p of data) $rows.appendChild(row(p));
+      cursor = nextCursor;
+      $more.disabled = !hasMore;
+      $more.textContent = hasMore ? 'Load more' : 'No more results';
+      $meta.textContent = `last query: ${queryMs} ms · showing ${$rows.children.length} rows`;
+      loading = false;
+    }
+
+    function reset() {
+      cursor = null;
+      $rows.innerHTML = '';
+      $more.textContent = 'Load more';
+      loadPage();
+    }
+
+    document.getElementById('more').onclick = loadPage;
+    document.getElementById('reset').onclick = reset;
+
+    loadCategories();
+    loadPage();
+  </script>
+</body>
+</html>
