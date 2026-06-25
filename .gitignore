@@ -1,0 +1,10 @@
+node_modules/
+.env
+.env.local
+*.log
+npm-debug.log*
+.DS_Store
+
+# Internal planning + personal study material — not part of the submission
+reference and resuource/
+learn/
