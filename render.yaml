@@ -1,0 +1,16 @@
+# Render Blueprint. Lets Render create the web service from this repo automatically.
+# (You can also configure the same thing by hand in the Render dashboard.)
+services:
+  - type: web
+    name: codevector-products-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # DATABASE_URL is set as a secret in the Render dashboard, not committed here.
+      - key: DATABASE_URL
+        sync: false
