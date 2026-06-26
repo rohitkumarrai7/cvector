@@ -110,6 +110,9 @@ router.get('/categories', async (_req, res) => {
        GROUP BY category
        ORDER BY count DESC`
     );
+    // Categories change rarely but this is read on every filter render. Let
+    // clients/CDNs cache it for 5 minutes instead of hitting the DB each time.
+    res.set('Cache-Control', 'public, max-age=300');
     res.json({ data: result.rows });
   } catch (err) {
     console.error('GET /api/products/categories failed:', err);
