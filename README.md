@@ -142,10 +142,17 @@ A malformed `cursor` returns **400** `{ "error": "Invalid cursor", "code": "BAD_
 
 ### `GET /api/products/categories`
 Distinct categories with counts (`[{ "category": "rings", "count": 75000 }, ...]`).
+Sends `Cache-Control: public, max-age=300` — this list rarely changes but is read
+on every filter render, so clients/CDNs can cache it instead of re-hitting the DB.
 
-### `GET /api/products/explain` *(development only)*
+> All `/api/*` routes are rate-limited to 100 requests/minute per IP
+> (`express-rate-limit`) so a public read API over 200k rows can't be trivially
+> hammered.
+
+### `GET /api/products/explain`
 Runs `EXPLAIN ANALYZE` on the real paginated query and returns the plan — proves
-index usage. Disabled when `NODE_ENV=production`.
+index usage. On by default in development; off in production unless you set
+`ENABLE_EXPLAIN=true` (so it can be turned on for a review without redeploying).
 
 ### `GET /api/health`
 `{ "status": "ok", "db": "connected" }` — used by Render's health check.
@@ -295,10 +302,20 @@ npm run benchmark   # OFFSET vs keyset timings
 - **Random page jumps** ("go to page 137") aren't supported — keyset is
   next/prev only. That's the right trade for an infinite-scroll browse; offset
   would be needed for numbered pages, with its consistency cost.
-- **Cache** the `/categories` result (rarely changes, frequently read) in Redis
-  or with an HTTP cache header.
-- **Rate limiting** (`express-rate-limit`) and a hard cap on `category` length.
-- **Validation library** (Zod) if the input surface grew; manual checks are
-  enough here.
+- **Distributed rate limiting / caching.** The current rate limit and the
+  `/categories` cache header live in-process — fine for one instance. Across
+  several instances I'd move both to Redis (and put a CDN in front of
+  `/categories`).
+- **Validation library** (Zod) if the input surface grew. Right now the surface
+  is three params, so the manual checks in `validate.js` (limit clamp, strict
+  cursor decode, parameterized SQL) are enough and easier to read.
 - **Persistent hosting** — free Render/Neon sleep when idle.
 - **Read replicas / PgBouncer** in front of Neon if read traffic grew 100x.
+
+---
+
+## AI usage
+
+I used AI on the boilerplate and caught a few things it got wrong (loop-based
+seeding, an `updated_at` sort key that breaks consistency, an under-validated
+cursor). Full breakdown in [`AI_USAGE.md`](AI_USAGE.md).
