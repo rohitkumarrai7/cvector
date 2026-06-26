@@ -120,11 +120,12 @@ router.get('/categories', async (_req, res) => {
   }
 });
 
-// GET /api/products/explain  (development only)
+// GET /api/products/explain
 // Runs EXPLAIN ANALYZE on the real paginated query so we can see the plan and
-// prove it uses the composite index. Disabled in production to avoid leaking
-// internals and to keep it off the hot path.
-if (process.env.NODE_ENV !== 'production') {
+// prove it uses the composite index. Off by default in production (don't leak
+// internals / keep it off the hot path), but can be turned back on for a review
+// by setting ENABLE_EXPLAIN=true — handy for showing the query plan live.
+if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_EXPLAIN === 'true') {
   router.get('/explain', async (req, res) => {
     const limit = parseLimit(req.query.limit);
     const category = req.query.category ? String(req.query.category).trim() : null;
